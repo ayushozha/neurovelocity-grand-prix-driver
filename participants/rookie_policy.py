@@ -10,7 +10,7 @@ import numpy as np
 if TYPE_CHECKING:
     from simulation.grand_prix.policy import Action, Observation
 
-from .cv_planner import _centerline
+from .fast_centerline import _centerline
 from .tyre_strategy import choose_starting_tyre, recommend_pit_action
 
 
