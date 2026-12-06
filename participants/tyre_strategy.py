@@ -125,7 +125,8 @@ def choose_pit_compound(
 def recommend_pit_action(observation, *, track_length_m: float = 400.0) -> tuple[bool, str | None]:
     """Return (pit_request, pit_compound) from the live RaceSituation."""
     situation = getattr(observation, "situation", None)
-    if situation is None or not situation.pit_window_open or situation.pit_requested:
+    if (situation is None or getattr(observation, "phase", "race") != "race"
+            or not situation.pit_window_open or situation.pit_requested):
         return False, None
 
     wear = observation.tyre_wear
@@ -140,10 +141,11 @@ def recommend_pit_action(observation, *, track_length_m: float = 400.0) -> tuple
     satisfied = bool(getattr(situation, "two_compound_satisfied", len(set(used)) >= 2))
     track_deg = float(getattr(situation, "track_degradation", 1.0))
 
-    last_window_lap = situation.lap >= max(2, situation.total_laps - 1)
+    margin_lap = max(2, situation.total_laps - 2)
     near_cliff = wear >= spec["cliff_wear"] - 0.08
     must_serve = not situation.mandatory_stop_served or not satisfied
-    should_pit = (must_serve and (near_cliff or last_window_lap)) or (wear >= spec["cliff_wear"] + 0.05 and remaining >= 2)
+    should_pit = ((must_serve and (near_cliff or situation.lap >= margin_lap))
+                or (wear >= spec["cliff_wear"] + 0.05 and remaining >= 2))
     if not should_pit:
         return False, None
 
