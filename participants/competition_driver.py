@@ -34,10 +34,9 @@ class Driver(Rookie):
         if pair is not None and not pit and speed >= 2.5 and pair[0][-4] >= 1.0:
             f = pair[0]
             state, situation = observation.car_state, observation.situation
-            healthy = ((state is None or state.damage_fraction < 0.02 and state.tyre_wear < 0.45)
-                       and (observation.tyre_wear is None or observation.tyre_wear < 0.45)
-                       and (situation is None or situation.grip_fraction >= 0.92 and
-                            situation.pit_status == "on_track" and not situation.pit_requested))
+            # Worn tyres scale the cruise target with grip instead of disabling it.
+            healthy = ((state is None or state.damage_fraction < 0.02)
+                       and (situation is None or situation.pit_status == "on_track" and not situation.pit_requested))
             if (healthy and (observation.phase != "race" or state is not None and situation is not None)
                     and not any(car.valid for car in observation.opponents)):
                 # Consecutive road headings are one metre apart. Use both the car's
@@ -50,5 +49,7 @@ class Driver(Rookie):
                 bend = abs(float(f[len(_NEAR) + len(_AHEAD) - 1]))
                 if bend > 0.30 and abs(steer) > 0.075:
                     target = min(target, 5.8)
+                if situation is not None:
+                    target *= min(1.0, max(0.5, situation.grip_fraction)) ** 0.5
                 speed = max(speed, target)
         return steer, speed, pit, compound
