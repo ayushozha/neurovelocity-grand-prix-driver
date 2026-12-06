@@ -19,7 +19,12 @@ class Driver(Rookie):
                 self.policy.predict(*pair)
     def controls(self, observation):
         pair = camera_features(observation.frame, observation.speed_mps)
-        steer, speed = self.policy.predict(*pair) if pair is not None else (0.0, 0.0)
+        if pair is not None:
+            steer, speed = self.policy.predict(*pair)
+            self._last_steer = steer
+        else:
+            # No road in view: keep the last steering at a crawl instead of stopping where the view never changes.
+            steer, speed = getattr(self, "_last_steer", 0.0), 1.5
         pit, compound = recommend_pit_action(observation, track_length_m=getattr(self, "_track_length_m", 400.0))
         if pair is not None and speed >= 4.0 and abs(steer) <= 0.025 and not pit:
             features = pair[0]
