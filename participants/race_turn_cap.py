@@ -4,9 +4,6 @@ from numbers import Real
 
 from .grid_follow import Driver as GridFollow
 
-# Outside the race, cap only extreme turns (m/s^2 of lateral acceleration).
-_NON_RACE_LIMIT = 12.0
-
 
 class Driver(GridFollow):
     def __init__(self, *args, **kwargs):
@@ -50,7 +47,7 @@ class Driver(GridFollow):
         if obs.phase != "race" or obs.frame is None:
             self._last_tick = self._last_lap = None
             self._clean_so_far = self._released = False
-            return obs.frame is not None
+            return False
         sit = obs.situation
         tick = self._counter(obs.tick)
         lap = self._counter(getattr(sit, "lap", None))
@@ -82,7 +79,7 @@ class Driver(GridFollow):
     def controls(self, observation):
         steering, target, pit, compound = super().controls(observation)
         if self._observe(observation, pit) and target > 0:
-            limit = (6.8 if self._released else 6.0) if observation.phase == "race" else _NON_RACE_LIMIT
+            limit = 6.8 if self._released else 6.0
             curvature = abs(math.tan(steering)) / .33
             if curvature * target * target > limit:
                 target = math.sqrt(limit / curvature)
