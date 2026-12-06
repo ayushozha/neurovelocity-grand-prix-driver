@@ -30,4 +30,25 @@ class Driver(Rookie):
                     and not any(car.valid for car in observation.opponents)
                     and (situation is None or not situation.pit_requested and situation.pit_status == "on_track")):
                 speed += 0.20
+        # Use a higher solo cruising speed only while the camera and grip allow it.
+        if pair is not None and not pit and speed >= 2.5 and pair[0][-4] >= 1.0:
+            f = pair[0]
+            state, situation = observation.car_state, observation.situation
+            healthy = ((state is None or state.damage_fraction < 0.02 and state.tyre_wear < 0.45)
+                       and (observation.tyre_wear is None or observation.tyre_wear < 0.45)
+                       and (situation is None or situation.grip_fraction >= 0.92 and
+                            situation.pit_status == "on_track" and not situation.pit_requested))
+            if (healthy and (observation.phase != "race" or state is not None and situation is not None)
+                    and not any(car.valid for car in observation.opponents)):
+                # Consecutive road headings are one metre apart. Use both the car's
+                # steering and the approaching road bend when setting the speed limit.
+                # Keep the full straight-line pace through small steering corrections.
+                # Progressively ease the target as the learned driver requests a tighter turn.
+                steering_load = max(0.0, abs(steer) - 0.055)
+                target = max(4.2, 8.0 - 21.0 * steering_load)
+                # A sharp bend just ahead calls for earlier braking.
+                bend = abs(float(f[len(_NEAR) + len(_AHEAD) - 1]))
+                if bend > 0.30 and abs(steer) > 0.075:
+                    target = min(target, 5.8)
+                speed = max(speed, target)
         return steer, speed, pit, compound
