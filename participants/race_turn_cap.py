@@ -4,6 +4,9 @@ from numbers import Real
 
 from .grid_follow import Driver as GridFollow
 
+# Outside the race, cap only extreme turns (m/s^2 of lateral acceleration).
+_NON_RACE_LIMIT = 12.0
+
 
 class Driver(GridFollow):
     def __init__(self, *args, **kwargs):
@@ -47,7 +50,7 @@ class Driver(GridFollow):
         if obs.phase != "race" or obs.frame is None:
             self._last_tick = self._last_lap = None
             self._clean_so_far = self._released = False
-            return False
+            return obs.frame is not None
         sit = obs.situation
         tick = self._counter(obs.tick)
         lap = self._counter(getattr(sit, "lap", None))
@@ -73,13 +76,13 @@ class Driver(GridFollow):
             self._released, self._clean_so_far = self._clean_so_far, True
         elif not contiguous or lap != prev_lap:
             self._clean_so_far = self._released = False
-        # Known pit actions pass through. Incomplete on-track telemetry keeps the cap.
-        return not pit and (sit is None or (on_track and not requested))
+        # Only the pit lane passes through; a queued stop keeps the on-track corner cap.
+        return sit is None or on_track
 
     def controls(self, observation):
         steering, target, pit, compound = super().controls(observation)
         if self._observe(observation, pit) and target > 0:
-            limit = 6.8 if self._released else 6.0
+            limit = (6.8 if self._released else 6.0) if observation.phase == "race" else _NON_RACE_LIMIT
             curvature = abs(math.tan(steering)) / .33
             if curvature * target * target > limit:
                 target = math.sqrt(limit / curvature)
